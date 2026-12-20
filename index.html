@@ -119,19 +119,15 @@
     // It shows the newest available value for Height, Blood pressure, HDL, and LDL with its unit and result date.
     function renderResults(observations) {
       var panel = newest(observations.filter(function (item) { return hasCode(item.code, "85354-9"); }));
+      var systolicObservation = newest(observations.filter(function (item) { return hasCode(item.code, "8480-6"); }));
+      var diastolicObservation = newest(observations.filter(function (item) { return hasCode(item.code, "8462-4"); }));
+      var panelSystolic = panel ? componentValue(panel, "8480-6") : null;
+      var panelDiastolic = panel ? componentValue(panel, "8462-4") : null;
+      var systolic = panelSystolic || quantity(systolicObservation);
+      var diastolic = panelDiastolic || quantity(diastolicObservation);
+      var bpDateResource = panelSystolic && panelDiastolic ? panel : newerOf(panelSystolic ? panel : systolicObservation, panelDiastolic ? panel : diastolicObservation);
       var rows = [];
-      if (panel) {
-        var systolic = componentValue(panel, "8480-6");
-        var diastolic = componentValue(panel, "8462-4");
-        rows.push({ label: "Blood pressure", value: systolic && diastolic ? systolic.value + "/" + diastolic.value + " " + (systolic.unit || diastolic.unit || "") : "Not recorded", date: observationDate(panel) });
-      } else {
-        var systolicObservation = newest(observations.filter(function (item) { return hasCode(item.code, "8480-6"); }));
-        var diastolicObservation = newest(observations.filter(function (item) { return hasCode(item.code, "8462-4"); }));
-        var systolic = quantity(systolicObservation);
-        var diastolic = quantity(diastolicObservation);
-        var bpDateResource = newerOf(systolicObservation, diastolicObservation);
-        rows.push({ label: "Blood pressure", value: systolic && diastolic ? systolic.value + "/" + diastolic.value + " " + (systolic.unit || diastolic.unit || "") : "Not recorded", date: observationDate(bpDateResource) });
-      }
+      rows.push({ label: "Blood pressure", value: systolic && diastolic ? systolic.value + "/" + diastolic.value + " " + (systolic.unit || diastolic.unit || "") : "Not recorded", date: observationDate(bpDateResource) });
       rows.unshift(makeRow("Height", newest(observations.filter(function (item) { return hasCode(item.code, "8302-2"); }))));
       rows.push(makeRow("HDL", newest(observations.filter(function (item) { return hasCode(item.code, "2085-9"); }))));
       rows.push(makeRow("LDL", newest(observations.filter(function (item) { return hasCode(item.code, "13457-7"); }))));
