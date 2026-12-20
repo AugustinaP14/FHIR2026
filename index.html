@@ -91,8 +91,13 @@
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var url = "Observation?patient=" + encodeURIComponent(patientId) + "&code=" + encodeURIComponent(codes.join(",")) + "&_count=100";
       return client.request(url).then(function (bundle) {
+        var requestedCodes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
         var observations = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(function (resource) {
-          return resource && resource.resourceType === "Observation";
+          if (!resource || resource.resourceType !== "Observation") return false;
+          if (requestedCodes.some(function (code) { return hasCode(resource.code, code); })) return true;
+          return Array.isArray(resource.component) && resource.component.some(function (part) {
+            return requestedCodes.some(function (code) { return hasCode(part.code, code); });
+          });
         });
         renderResults(observations);
       }).catch(function () {
