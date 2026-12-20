@@ -14,7 +14,7 @@
     section, .notice { background: #fff; border: 1px solid #c7d0da; border-radius: .6rem; padding: 1.25rem; margin-top: 1rem; }
     dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .7rem 1rem; margin: 0; }
     dt { font-weight: 650; } dd { margin: 0; overflow-wrap: anywhere; }
-    .result-list { list-style: none; padding: 0; margin: 0; }
+    .result-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid #d9e0e7; }
     .result-list li { padding: .9rem 0; border-top: 1px solid #d9e0e7; }
     .result-list li:first-child { border-top: 0; padding-top: 0; }
     .result-label { display: block; font-weight: 650; }
@@ -151,7 +151,7 @@
         if (row.date) {
           var date = document.createElement("span");
           date.className = "result-date";
-          date.textContent = "Date: " + row.date;
+          date.textContent = row.date;
           item.appendChild(date);
         }
         list.appendChild(item);
@@ -191,7 +191,7 @@
       var value = item.effectiveDateTime || item.issued;
       if (!value) return "";
       var time = Date.parse(value);
-      return isNaN(time) ? value : new Date(time).toLocaleDateString();
+      return isNaN(time) ? value : new Date(time).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     }
 
     // This reads valueQuantity.value and valueQuantity.unit from an Observation.
