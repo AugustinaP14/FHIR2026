@@ -1,3 +1,4 @@
+```html
 <!doctype html>
 <html lang="en">
 <head>
@@ -6,27 +7,103 @@
   <title>Patient record | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; color: #18212b; background: #f5f7fa; font-size: 1rem; line-height: 1.55; }
-    main { width: min(100% - 2rem, 48rem); margin: 0 auto; padding: 2rem 0 3rem; }
-    h1 { font-size: clamp(1.8rem, 6vw, 2.4rem); line-height: 1.2; margin: 0 0 1.25rem; }
-    h2 { font-size: 1.25rem; margin: 0 0 1rem; }
-    section { background: #fff; border: 1px solid #c7d0da; border-radius: .6rem; padding: 1.25rem; margin-top: 1rem; }
-    dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr; gap: .7rem 1rem; margin: 0; }
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      color: #18212b;
+      background: #f5f7fa;
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    main {
+      width: min(100% - 2rem, 48rem);
+      margin: 0 auto;
+      padding: 2rem 0 3rem;
+    }
+
+    h1 {
+      font-size: clamp(1.8rem, 6vw, 2.4rem);
+      line-height: 1.2;
+      margin: 0 0 1.25rem;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      margin: 0 0 1rem;
+    }
+
+    section {
+      background: #fff;
+      border: 1px solid #c7d0da;
+      border-radius: .6rem;
+      padding: 1.25rem;
+      margin-top: 1rem;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: minmax(8rem, 1fr) 2fr;
+      gap: .7rem 1rem;
+      margin: 0;
+    }
+
     dt { font-weight: 650; }
     dd { margin: 0; overflow-wrap: anywhere; }
-    .result-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid #d9e0e7; }
-    .result-list li { padding: .9rem 0; border-top: 1px solid #d9e0e7; }
-    .result-list li:first-child { border-top: 0; padding-top: 0; }
-    .result-label { display: block; font-weight: 650; }
-    .result-value { display: block; font-size: 1.15rem; }
-    .result-date { display: block; color: #3d4955; font-size: .9rem; }
+
+    .result-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      border-top: 1px solid #d9e0e7;
+    }
+
+    .result-list li {
+      padding: .9rem 0;
+      border-top: 1px solid #d9e0e7;
+    }
+
+    .result-list li:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+
+    .result-label {
+      display: block;
+      font-weight: 650;
+    }
+
+    .result-value {
+      display: block;
+      font-size: 1.15rem;
+    }
+
+    .result-date {
+      display: block;
+      color: #3d4955;
+      font-size: .9rem;
+    }
+
     .error { color: #7d1d1d; }
     a { color: #075a9c; }
+
     @media (max-width: 28rem) {
-      main { width: min(100% - 1.25rem, 48rem); padding-top: 1rem; }
+      main {
+        width: min(100% - 1.25rem, 48rem);
+        padding-top: 1rem;
+      }
+
       section { padding: 1rem; }
-      dl { grid-template-columns: 1fr; gap: .1rem; }
+
+      dl {
+        grid-template-columns: 1fr;
+        gap: .1rem;
+      }
+
       dd { margin-bottom: .65rem; }
     }
   </style>
@@ -69,7 +146,8 @@
 
   <script>
     var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var cameBackFromAuth =
+      params.has("code") || params.has("error") || params.has("state");
 
     // This connects to the authorized SMART client and requests the signed-in patient's Patient resource.
     // It reads the patient's name, gender, and birthDate so the student sees identity before the results.
@@ -122,9 +200,12 @@
     // It shows readable identity values even when optional name fields are missing.
     function showIdentity(patient) {
       document.getElementById("patient-name").textContent = formatName(patient);
-      document.getElementById("patient-gender").textContent = patient.gender || "Not recorded";
-      document.getElementById("patient-birth-date").textContent = patient.birthDate || "Not recorded";
-      document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
+      document.getElementById("patient-gender").textContent =
+        patient.gender || "Not recorded";
+      document.getElementById("patient-birth-date").textContent =
+        patient.birthDate || "Not recorded";
+      document.getElementById("patient-age").textContent =
+        formatAge(patient.birthDate);
     }
 
     // This reads Observation.code, effectiveDateTime or issued, and valueQuantity, plus blood pressure components.
@@ -133,9 +214,11 @@
       var panel = newest(observations.filter(function (item) {
         return hasCode(item.code, "85354-9");
       }));
+
       var systolicObservation = newest(observations.filter(function (item) {
         return hasCode(item.code, "8480-6");
       }));
+
       var diastolicObservation = newest(observations.filter(function (item) {
         return hasCode(item.code, "8462-4");
       }));
@@ -144,10 +227,13 @@
       var panelDiastolic = panel ? componentValue(panel, "8462-4") : null;
       var systolic = panelSystolic || quantity(systolicObservation);
       var diastolic = panelDiastolic || quantity(diastolicObservation);
+
       var bpDateResource = panelSystolic && panelDiastolic
         ? panel
-        : newerOf(panelSystolic ? panel : systolicObservation,
-                  panelDiastolic ? panel : diastolicObservation);
+        : newerOf(
+            panelSystolic ? panel : systolicObservation,
+            panelDiastolic ? panel : diastolicObservation
+          );
 
       var rows = [
         {
@@ -159,7 +245,8 @@
         {
           label: "Blood pressure",
           value: systolic && diastolic
-            ? systolic.value + "/" + diastolic.value + " " + (systolic.unit || diastolic.unit || "")
+            ? systolic.value + "/" + diastolic.value + " "
+                + (systolic.unit || diastolic.unit || "")
             : "Not recorded",
           date: observationDate(bpDateResource)
         },
@@ -198,12 +285,15 @@
 
       rows.forEach(function (row) {
         var item = document.createElement("li");
+
         var label = document.createElement("span");
         label.className = "result-label";
         label.textContent = row.label;
+
         var value = document.createElement("span");
         value.className = "result-value";
         value.textContent = row.value || "Not recorded";
+
         item.appendChild(label);
         item.appendChild(value);
 
@@ -213,6 +303,7 @@
           date.textContent = row.date;
           item.appendChild(date);
         }
+
         list.appendChild(item);
       });
 
@@ -222,9 +313,11 @@
     // This checks each FHIR coding for a requested LOINC code.
     // It lets the student see the right row when a code has several codings.
     function hasCode(codeable, code) {
-      return !!codeable && Array.isArray(codeable.coding) && codeable.coding.some(function (coding) {
-        return coding.system === "http://loinc.org" && coding.code === code;
-      });
+      return !!codeable &&
+        Array.isArray(codeable.coding) &&
+        codeable.coding.some(function (coding) {
+          return coding.system === "http://loinc.org" && coding.code === code;
+        });
     }
 
     // This picks the Observation with the newest effectiveDateTime, falling back to issued.
@@ -245,16 +338,19 @@
     }
 
     // This reads effectiveDateTime or issued from an Observation.
-    // It shows the result date under the number when the resource includes one.
+    // It shows the result date below the number when the resource includes one.
     function observationDate(item) {
       if (!item) return "";
       var value = item.effectiveDateTime || item.issued;
       if (!value) return "";
+
       var time = Date.parse(value);
       return isNaN(time)
         ? value
         : new Date(time).toLocaleDateString(undefined, {
-            month: "short", day: "numeric", year: "numeric"
+            month: "short",
+            day: "numeric",
+            year: "numeric"
           });
     }
 
@@ -271,9 +367,11 @@
     // It lets the student see systolic and diastolic together in one result.
     function componentValue(item, code) {
       var components = item && Array.isArray(item.component) ? item.component : [];
+
       for (var i = 0; i < components.length; i += 1) {
         if (hasCode(components[i].code, code)) return quantity(components[i]);
       }
+
       return null;
     }
 
@@ -293,14 +391,21 @@
 
       if (!name) return "Not recorded";
       if (name.text) return name.text;
-      var given = Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
+
+      var given = Array.isArray(name.given)
+        ? name.given.filter(Boolean).join(" ")
+        : "";
+
       return (given + " " + (name.family || "")).trim() || "Not recorded";
     }
 
     // This reads Patient.birthDate and compares it with today's date.
     // It shows the patient's age in years, or "Not recorded" if birthDate is absent or invalid.
     function formatAge(birthDate) {
-      if (!birthDate || !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(birthDate)) return "Not recorded";
+      if (!birthDate || !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(birthDate)) {
+        return "Not recorded";
+      }
+
       var parts = birthDate.split("-");
       var year = Number(parts[0]);
       var month = Number(parts[1] || 1) - 1;
@@ -312,6 +417,7 @@
           (today.getMonth() === month && today.getDate() < day)) {
         age -= 1;
       }
+
       return age + " years";
     }
 
@@ -320,9 +426,11 @@
     function showPageError(error) {
       var node = document.getElementById("page-error");
       node.hidden = false;
-      node.textContent = "The patient record could not be opened. Please try signing in again. "
-        + ((error && error.message) || "");
+      node.textContent =
+        "The patient record could not be opened. Please try signing in again. " +
+        ((error && error.message) || "");
     }
   </script>
 </body>
 </html>
+```
