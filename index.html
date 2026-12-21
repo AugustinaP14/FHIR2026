@@ -79,8 +79,8 @@
     const cameBackFromAuth =
       params.has("code") || params.has("error") || params.has("state");
 
-    // Request the authorized patient's Patient resource, then request their matching Observations.
-    // It reads Patient identity fields and Observation result fields for the page.
+    // Request the authorized patient's Patient resource, then their matching Observations.
+    // It reads identity fields and Observation result fields for display on the page.
     FHIR.oauth2.ready().then(async (client) => {
       const patient = await client.patient.read();
       showIdentity(patient);
@@ -94,11 +94,11 @@
 
       await loadObservations(client);
     }).catch((error) => {
+      document.getElementById("session-status").textContent = "";
+
       if (cameBackFromAuth) {
-        document.getElementById("session-status").textContent = "";
         showError("The patient record could not be opened. Please sign in again.", error);
       } else {
-        document.getElementById("session-status").textContent = "";
         document.getElementById("signed-out").hidden = false;
       }
     });
@@ -109,8 +109,8 @@
       location.href = "./";
     });
 
-    // Search only Observation for the signed-in patient's id and requested LOINC codes.
-    // It reads Bundle entries and shows result rows, an empty message, or a plain-language error.
+    // Request every page of matching Observations for the authorized patient's id.
+    // It reads Bundle entries and next links so newer results on later pages are included.
     async function loadObservations(client) {
       const patientId = client.patient.id;
       const codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
@@ -118,13 +118,24 @@
         "&code=" + encodeURIComponent(codes.join(",")) + "&_count=100";
 
       try {
-        const bundle = await client.request(query);
-        const observations = (bundle.entry || [])
-          .map((entry) => entry.resource)
-          .filter((item) => item && item.resourceType === "Observation");
+        let bundle = await client.request(query);
+        const observations = [];
+
+        while (bundle) {
+          (bundle.entry || []).forEach((entry) => {
+            const resource = entry.resource;
+            if (resource && resource.resourceType === "Observation") {
+              observations.push(resource);
+            }
+          });
+
+          const next = (bundle.link || []).find((link) => link.relation === "next");
+          bundle = next ? await client.request(next.url) : null;
+        }
+
+        document.getElementById("loading").hidden = true;
 
         if (observations.length === 0) {
-          document.getElementById("loading").hidden = true;
           document.getElementById("empty-state").hidden = false;
           return;
         }
@@ -136,8 +147,8 @@
       }
     }
 
-    // Read the Patient name list, gender, and birthDate from the Patient resource.
-    // It shows patient identity even if some FHIR name fields are missing.
+    // Read Patient name, gender, and birthDate fields.
+    // It displays patient identity even when optional values are missing.
     function showIdentity(patient) {
       document.getElementById("name").textContent = formatName(patient);
       document.getElementById("gender").textContent = patient.gender || missing;
@@ -147,7 +158,7 @@
     }
 
     // Read Observation codes, dates, quantities, and blood pressure components.
-    // It shows the most recent Height, Blood pressure, HDL, and LDL values with units and dates.
+    // It displays the newest Height, Blood pressure, HDL, and LDL readings.
     function showResults(observations) {
       const height = newestForCode(observations, "8302-2");
       const hdl = newestForCode(observations, "2085-9");
@@ -166,11 +177,10 @@
         bpDateResource = newer(systolicSeparate, diastolicSeparate);
       }
 
-      let bloodPressure = missing;
-      if (systolic && diastolic) {
-        bloodPressure = systolic.value + "/" + diastolic.value +
-          " " + (systolic.unit || diastolic.unit || "");
-      }
+      const bloodPressure = systolic && diastolic
+        ? systolic.value + "/" + diastolic.value + " " +
+          (systolic.unit || diastolic.unit || "")
+        : missing;
 
       const rows = [
         { label: "Height", observation: height },
@@ -189,8 +199,6 @@
 
         label.textContent = row.label;
         value.textContent = row.value || formatQuantity(row.observation);
-        wrapper.appendChild(label);
-        wrapper.appendChild(value);
 
         const date = observationDate(row.observation);
         if (date) {
@@ -200,35 +208,37 @@
           value.appendChild(dateText);
         }
 
+        wrapper.appendChild(label);
+        wrapper.appendChild(value);
         list.appendChild(wrapper);
       });
 
-      document.getElementById("loading").hidden = true;
       list.hidden = false;
     }
 
-    // Read the Observation.code.coding list and match the requested LOINC code.
-    // It helps select only the observation for the matching result row.
+    // Read Observation.code.coding and match a requested LOINC code.
+    // It helps select the correct resource for each result row.
     function hasCode(codeableConcept, code) {
       const codings = Array.isArray(codeableConcept && codeableConcept.coding)
         ? codeableConcept.coding
         : [];
+
       return codings.some((coding) =>
         coding.system === "http://loinc.org" && coding.code === code
       );
     }
 
-    // Read Observation.code and find the newest resource for a LOINC code.
-    // It returns the latest matching observation for a result row.
+    // Read Observation codes and dates to select the newest result for a code.
+    // It returns the latest matching Observation resource.
     function newestForCode(observations, code) {
-      const matches = observations.filter((item) =>
-        hasCode(item.code, code)
-      );
-      return matches.sort((a, b) => observationTime(b) - observationTime(a))[0] || null;
+      const matches = observations.filter((item) => hasCode(item.code, code));
+      return matches.sort(
+        (a, b) => observationTime(b) - observationTime(a)
+      )[0] || null;
     }
 
     // Read effectiveDateTime or issued from an Observation.
-    // It provides a time for choosing the most recent result.
+    // It supplies the timestamp used to compare matching results.
     function observationTime(observation) {
       if (!observation) return 0;
       const value = observation.effectiveDateTime || observation.issued;
@@ -237,86 +247,96 @@
     }
 
     // Read effectiveDateTime or issued from an Observation.
-    // It displays the observation date when one is available.
+    // It displays the result date when the resource includes one.
     function observationDate(observation) {
       if (!observation) return "";
+
       const value = observation.effectiveDateTime || observation.issued;
       if (!value) return "";
+
       const time = Date.parse(value);
       return Number.isNaN(time)
         ? value
         : new Date(time).toLocaleDateString(undefined, {
-            month: "short", day: "numeric", year: "numeric"
+            month: "short",
+            day: "numeric",
+            year: "numeric"
           });
     }
 
     // Read valueQuantity.value and valueQuantity.unit from an Observation.
-    // It returns the number and unit for a result or the missing label.
+    // It returns a number and unit, or no value when the quantity is absent.
     function quantity(observation) {
       const item = observation && observation.valueQuantity;
+
       return item && item.value != null
         ? { value: item.value, unit: item.unit || item.code || "" }
         : null;
     }
 
-    // Read the matching blood pressure component's valueQuantity fields.
-    // It returns the systolic or diastolic number and unit from a panel.
+    // Read a blood pressure component's valueQuantity fields.
+    // It returns the systolic or diastolic number and unit from the panel.
     function componentQuantity(observation, code) {
       const components = Array.isArray(observation && observation.component)
         ? observation.component
         : [];
       const component = components.find((item) => hasCode(item.code, code));
-      return component && component.valueQuantity &&
-        component.valueQuantity.value != null
-        ? {
-            value: component.valueQuantity.value,
-            unit: component.valueQuantity.unit || component.valueQuantity.code || ""
-          }
+      const item = component && component.valueQuantity;
+
+      return item && item.value != null
+        ? { value: item.value, unit: item.unit || item.code || "" }
         : null;
     }
 
-    // Read valueQuantity from an Observation and format its number with the unit.
-    // It displays "Not recorded" when that observation has no quantity value.
+    // Read Observation quantity fields and format the result for display.
+    // It shows the number with its unit or "Not recorded".
     function formatQuantity(observation) {
       const result = quantity(observation);
+
       return result
         ? result.value + (result.unit ? " " + result.unit : "")
         : missing;
     }
 
-    // Read Observation dates to choose the newer of two separate blood pressure readings.
-    // It returns the resource whose date should be shown under the combined result.
+    // Read effectiveDateTime or issued from two Observations.
+    // It returns the resource with the newer date for the blood pressure row.
     function newer(first, second) {
       return observationTime(first) >= observationTime(second) ? first : second;
     }
 
     // Read the Patient.name list, including text, given, and family fields.
-    // It shows an official name when present and safely handles missing given names.
+    // It shows an official name when available and handles missing given names.
     function formatName(patient) {
       const names = Array.isArray(patient.name)
         ? patient.name.filter(Boolean)
         : [];
       const name = names.find((item) => item.use === "official") || names[0];
+
       if (!name) return missing;
 
       const given = Array.isArray(name.given) ? name.given.join(" ") : "";
-      return name.text || (given + " " + (name.family || "")).trim() || missing;
+      return name.text ||
+        (given + " " + (name.family || "")).trim() ||
+        missing;
     }
 
     // Read Patient.birthDate.
-    // It displays a readable date or the missing label.
+    // It displays the birth date or "Not recorded".
     function formatDate(birthDate) {
       if (!birthDate) return missing;
+
       const time = Date.parse(birthDate);
       return Number.isNaN(time)
         ? birthDate
         : new Date(time).toLocaleDateString(undefined, {
-            month: "short", day: "numeric", year: "numeric"
+            month: "short",
+            day: "numeric",
+            year: "numeric"
           });
     }
 
-    // Read a full Patient.birthDate and compare it with today's date.
-    // It displays the patient's age in completed years or the missing label.
+    // Read Patient.birthDate and compare it with today's date.
+    // It displays age in completed years or "Not recorded".
     function formatAge(birthDate) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate || "")) return missing;
 
@@ -332,8 +352,8 @@
       return age + " years";
     }
 
-    // Read the error message returned by SMART or the Patient request.
-    // It shows a plain-language error instead of leaving a blank page.
+    // Read an error message from SMART or the Patient request.
+    // It displays a plain-language message instead of leaving a blank page.
     function showError(message, error) {
       const detail = error && error.message ? " " + error.message : "";
       document.getElementById("error").textContent = message + detail;
@@ -341,4 +361,3 @@
   </script>
 </body>
 </html>
-
