@@ -11,44 +11,23 @@
     main { max-width: 48rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
     h1 { margin: 0 0 1.5rem; font-size: clamp(2rem, 6vw, 2.75rem); }
     h2 { margin: 0 0 1rem; font-size: 1.25rem; }
-    section {
-      margin: 0 0 1rem;
-      padding: clamp(1rem, 4vw, 1.5rem);
-      background: #fff;
-      border: 1px solid #c6d3dd;
-      border-radius: .75rem;
-    }
+    section { margin: 0 0 1rem; padding: clamp(1rem, 4vw, 1.5rem); background: #fff; border: 1px solid #c6d3dd; border-radius: .75rem; }
     dl { margin: 0; }
     dt { font-weight: 650; }
     dd { margin: 0; overflow-wrap: anywhere; }
-    .identity {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-      gap: 1rem;
-    }
-    .results > div, .items > li {
-      padding: .75rem 0;
-      border-top: 1px solid #c6d3dd;
-    }
+    .identity { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem; }
+    .results > div, .items > li { padding: .75rem 0; border-top: 1px solid #c6d3dd; }
     .results dd { margin-top: .25rem; font-variant-numeric: tabular-nums; }
-    .result-date, .detail {
-      display: block;
-      color: #354b5b;
-      font-size: .9rem;
-    }
+    .result-date, .detail { display: block; color: #354b5b; font-size: .9rem; }
     .error { color: #8a2020; }
     .links { display: flex; flex-wrap: wrap; gap: 1rem; }
     a, button { color: #075b96; }
-    button {
-      font: inherit;
-      padding: .55rem .85rem;
-      background: #fff;
-      border: 1px solid #075b96;
-      border-radius: .4rem;
-      cursor: pointer;
-    }
+    button { font: inherit; padding: .55rem .85rem; background: #fff; border: 1px solid #075b96; border-radius: .4rem; cursor: pointer; }
     .items { padding: 0; margin: 0; list-style: none; }
     .muted { color: #354b5b; }
+    label { display: block; font-weight: 650; margin-bottom: .4rem; }
+    textarea { box-sizing: border-box; width: 100%; min-height: 7rem; padding: .7rem; font: inherit; color: inherit; border: 1px solid #8193a1; border-radius: .4rem; }
+    textarea:focus, button:focus, a:focus { outline: 3px solid #155e91; outline-offset: 2px; }
     @media print {
       body { background: #fff; }
       main { max-width: none; padding: 0; }
@@ -105,7 +84,7 @@
       </section>
 
       <section id="medications-section" aria-labelledby="medications-heading" hidden>
-        <h2 id="medications-heading">Medication information</h2>
+        <h2 id="medications-heading">Current medications</h2>
         <p class="muted">
           Prescription requests and reported medication use are shown separately.
           A prescription does not confirm that a medicine is being taken.
@@ -118,6 +97,16 @@
           Medication information could not be loaded.
         </p>
         <ul id="medications-list" class="items" hidden></ul>
+      </section>
+
+      <section id="concerns-section" aria-labelledby="concerns-heading" hidden>
+        <h2 id="concerns-heading">Questions or concerns</h2>
+        <p class="muted">
+          Add notes to bring to an appointment. These notes stay on this page
+          and are not saved to the medical record.
+        </p>
+        <label for="concerns-notes">My notes</label>
+        <textarea id="concerns-notes" placeholder="Write a question or concern to discuss…"></textarea>
       </section>
     </div>
 
@@ -143,7 +132,7 @@
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
 
-      ["identity", "results-section", "allergies-section", "medications-section", "actions"]
+      ["identity", "results-section", "allergies-section", "medications-section", "concerns-section", "actions"]
         .forEach((id) => {
           document.getElementById(id).hidden = false;
         });
@@ -169,9 +158,7 @@
       location.href = "./";
     });
 
-    document.getElementById("print-summary").addEventListener("click", () => {
-      window.print();
-    });
+    document.getElementById("print-summary").addEventListener("click", () => window.print());
 
     // This requests all Observation pages for the authorized patient's id and requested LOINC codes.
     // It reads Observation.code, component, valueQuantity, effectiveDateTime, and issued for four result rows.
@@ -182,8 +169,7 @@
         const items = await searchAll(
           client,
           "Observation?patient=" + encodeURIComponent(client.patient.id) +
-            "&code=" + encodeURIComponent(codes.join(",")) +
-            "&_count=100"
+            "&code=" + encodeURIComponent(codes.join(",")) + "&_count=100"
         );
 
         document.getElementById("results-loading").hidden = true;
@@ -206,8 +192,7 @@
       try {
         const items = await searchAll(
           client,
-          "AllergyIntolerance?patient=" + encodeURIComponent(client.patient.id) +
-            "&_count=100"
+          "AllergyIntolerance?patient=" + encodeURIComponent(client.patient.id) + "&_count=100"
         );
 
         document.getElementById("allergies-loading").hidden = true;
@@ -269,9 +254,10 @@
             item.medicationCodeableConcept,
             item.status,
             dosageText(item.dosageInstruction),
-            item.authoredOn || (item.dispenseRequest &&
-              item.dispenseRequest.validityPeriod &&
-              item.dispenseRequest.validityPeriod.start)
+            item.authoredOn ||
+              (item.dispenseRequest &&
+                item.dispenseRequest.validityPeriod &&
+                item.dispenseRequest.validityPeriod.start)
           );
         });
 
@@ -429,7 +415,9 @@
     // This reads the matching blood pressure component's valueQuantity.
     // It returns the systolic or diastolic value and unit from a panel.
     function componentQuantity(item, code) {
-      const components = Array.isArray(item && item.component) ? item.component : [];
+      const components = Array.isArray(item && item.component)
+        ? item.component
+        : [];
       const component = components.find((part) => hasCode(part.code, code));
       const value = component && component.valueQuantity;
 
@@ -442,6 +430,7 @@
     // It shows the numeric value and unit together or Not recorded.
     function formatQuantity(item) {
       const result = quantity(item);
+
       return result
         ? result.value + (result.unit ? " " + result.unit : "")
         : missing;
@@ -450,13 +439,17 @@
     // This compares two Observations by effectiveDateTime or issued.
     // It returns the newer resource to use for the blood pressure date.
     function newer(first, second) {
-      return observationTime(first) >= observationTime(second) ? first : second;
+      return observationTime(first) >= observationTime(second)
+        ? first
+        : second;
     }
 
     // This reads a FHIR name list and prefers an official name or name.text.
     // It safely displays a name even when given or family fields are missing.
     function formatName(patient) {
-      const names = Array.isArray(patient.name) ? patient.name.filter(Boolean) : [];
+      const names = Array.isArray(patient.name)
+        ? patient.name.filter(Boolean)
+        : [];
       const name = names.find((item) => item.use === "official") || names[0];
 
       if (!name) return missing;
